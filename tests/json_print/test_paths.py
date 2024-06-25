@@ -1,7 +1,7 @@
 # Pytest parameterized tests
 
 import pytest
-from json_print.paths import json_path_in_path, json_path_to_list
+from json_print.paths import json_path_in_path, json_path_to_list, matched_sub_paths
 
 
 @pytest.mark.parametrize(
@@ -48,3 +48,17 @@ def test_json_path_in(path1, path2, expected):
 def test_json_path_to_list_invalid(input_path, expected_error):
     with pytest.raises(ValueError, match=expected_error):
         json_path_to_list(input_path)
+
+
+@pytest.mark.parametrize(
+    "path,paths,expected",
+    [
+        (
+            ["metadata"],
+            [["roas", "*"], ["metadata", "talfiles"], ["*", "x"]],
+            [["talfiles"], ["x"]],
+        )
+    ],
+)
+def test_matched_sub_paths(path, paths, expected):
+    assert matched_sub_paths(path, paths) == expected

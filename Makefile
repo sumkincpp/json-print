@@ -10,6 +10,9 @@ hello:
 run:
 	jp --paths="roas[*]" --paths="metadata.talfiles" small3.json
 
+run2:
+	jp -vv --paths="roas[*]" --paths="metadata.talfiles" small3.json
+
 test:
 	pytest
 
@@ -23,4 +26,7 @@ work/rpki.json: work
 	curl -s $(RPKI_JSON_URL) > work/rpki.json
 
 rpki:
-	time jp --paths="roas[*]" --paths="aspas[*]providers" work/rpki.json > work/rpki.pp.json
+	time jp --paths="roas[*]" --paths="aspas[*]providers" work/rpki.json > /dev/null
+
+rpki2:
+	time jp  work/rpki.json > /dev/null

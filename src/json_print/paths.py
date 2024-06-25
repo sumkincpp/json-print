@@ -69,24 +69,21 @@ def json_path_in_path(path1: List[str], path2: List[str]) -> bool:
     return True
 
 
-def json_path_in_path_remains(path1: List[str], path2: List[str]) -> Tuple[bool, List[str]]:
+def json_path_in_path_remains(path1: List[str], re_path: List[str]) -> Tuple[bool, List[str]]:
     """ """
-    if len(path2) > len(path1):
-        return True, path2[len(path1) :]
-
-    for p1, p2 in zip(path1, path2):
-        if p2 == "*":
+    for p1, p2 in zip(path1, re_path):
+        if p1 == p2 or p2 == "*":
             continue
-        if p1 != p2:
-            return False, []
 
-    return True, path2[len(path1) :]
+        return False, []
+
+    return True, re_path[len(path1) :]
 
 
-def matched_sub_paths(path: List[str], paths: List[List[str]]) -> List[List[str]]:
+def matched_sub_paths(path: List[str], re_paths: List[List[str]]) -> List[List[str]]:
     result = []
 
-    for p in paths:
+    for p in re_paths:
         is_match, remaining = json_path_in_path_remains(path, p)
 
         if is_match:

@@ -6,9 +6,20 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, TextIO
 
-from .paths import json_path_in_path, json_path_in_paths, json_path_to_list
+from .paths import (
+    json_path_in_paths,
+    json_path_to_list,
+    matched_sub_paths,
+)
 
 logger = logging.getLogger(__name__)
+
+
+class JSONFormatter:
+    def __init__(self, fd: TextIO, json_paths: Optional[List[str]] = None, indent: int = 2):
+        self.fd = fd
+        self.json_paths = json_paths
+        self.indent = indent
 
 
 def print_json_with_paths(
@@ -34,19 +45,19 @@ def print_json_with_paths(
 
     logger.info(f"Printing JSON with paths: {paths}")
 
-    def format_value(value: Any, current_path: List[str], current_indent: int):
-        logger.debug(f"format_value: {current_path}, {current_indent}")
-        if json_path_in_paths(current_path, paths):
-            logger.info(f"Printing {current_path} on single line")
+    def format_value(value: Any, current_paths: List[List[str]], current_indent: int):
+        logger.debug(f"format_value: {current_paths}, {value}")
+        if json_path_in_paths([], current_paths):
+            logger.info("Printing on single line")
             json.dump(value, fd, separators=(",", ":"))
         elif isinstance(value, dict):
-            format_dict(value, current_path, current_indent + indent)
+            format_dict(value, current_paths, current_indent + indent)
         elif isinstance(value, list):
-            format_list(value, current_path, current_indent + indent)
+            format_list(value, current_paths, current_indent + indent)
         else:
             fd.write(json.dumps(value, separators=(",", ":")))
 
-    def format_dict(d: Dict[str, Any], current_path: List[str], current_indent: int):
+    def format_dict(d: Dict[str, Any], current_paths: List[List[str]], current_indent: int):
         if not d:
             fd.write("{}")
             return
@@ -54,47 +65,39 @@ def print_json_with_paths(
         fd.write("{\n")
 
         for i, (key, value) in enumerate(d.items()):
-            new_path = current_path + [key]
+            remains_paths = matched_sub_paths([key], current_paths)
+
+            logger.debug(f"format_dict: {key}, {current_paths}, {remains_paths}")
+
             fd.write(f'{" " * current_indent}"{key}": ')
-            format_value(value, new_path, current_indent)
+            format_value(value, remains_paths, current_indent)
+
             fd.write(",\n" if i < len(d) - 1 else "\n")
 
         fd.write(" " * (current_indent - indent) + "}")
 
         return
 
-    def format_list(lst: List[str], current_path: List[str], current_indent: int):
+    def format_list(lst: List[str], current_paths: List[List[str]], current_indent: int):
         if not lst:
             fd.write("[]")
             return
 
-        if json_path_in_paths(current_path, paths):
-            json.dump(lst, fd, separators=(",", ":"))
-            return
-
-        # when star is used in path, print all items in list on single line
-        is_in_subpath = False
-        for path in paths:
-            if path[-1] == "*" and json_path_in_path(current_path, path):
-                is_in_subpath = True
-                break
-
         fd.write("[\n")
-        for i, item in enumerate(lst):
+        for i, value in enumerate(lst):
             fd.write(f'{" " * current_indent}')
 
-            new_path = current_path + [str(i)]
+            logger.debug(f"format_list: {[str(i)]}, {current_paths}")
 
-            if is_in_subpath:
-                json.dump(item, fd, separators=(",", ":"))
-            else:
-                format_value(item, new_path, current_indent)
+            remains_paths = matched_sub_paths([str(i)], current_paths)
+
+            format_value(value, remains_paths, current_indent)
 
             fd.write(",\n" if i < len(lst) - 1 else "\n")
 
         fd.write(" " * (current_indent - indent) + "]")
 
-    format_value(data, [], 0)
+    format_value(data, paths, 0)
 
 
 def format_json_with_paths(data: Dict[str, Any], json_paths: Optional[List[str]] = None, indent: int = 2) -> str:
