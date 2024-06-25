@@ -52,11 +52,11 @@ def json_path_to_list(path: str) -> List[str]:
     return parts
 
 
-def path_in_paths(path1: List[str], paths: List[List[str]]) -> bool:
-    return any(path_in_path(path1, path2) for path2 in paths)
+def json_path_in_paths(path1: List[str], paths: List[List[str]]) -> bool:
+    return any(json_path_in_path(path1, path2) for path2 in paths)
 
 
-def path_in_path(path1: List[str], path2: List[str]) -> bool:
+def json_path_in_path(path1: List[str], path2: List[str]) -> bool:
     if len(path2) > len(path1):
         return False
 

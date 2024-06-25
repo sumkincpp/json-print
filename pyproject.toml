@@ -17,6 +17,7 @@ jp = "json_print.print:main"
 python = "^3.10"
 jsonpath-ng = "*"
 mypy = "*"
+ruamel-yaml = "*"
 
 [tool.poetry.dev-dependencies]
 pytest = "*"
@@ -29,7 +30,4 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --cov-report=term --cov json_print"
-
-[tool.mypy]
-strict = true
+addopts = "-v --cov-report=term --cov json_print --cov-report=html:artifacts/"

@@ -1,6 +1,7 @@
 # Pytest parameterized tests
+
 import pytest
-from json_print.paths import json_path_in, json_path_to_list
+from json_print.paths import json_path_in_path, json_path_to_list
 
 
 @pytest.mark.parametrize(
@@ -26,12 +27,14 @@ def test_json_path_to_list_valid(input_path, expected_output):
         (["roas", "10", "sub", "0"], ["roas", "10"], True),
         (["roas", "10", "sub", "0"], ["roas", "*"], True),
         (["roas", "10", "sub", "0"], ["*"], True),
+        ([], [], True),
+        (["roas"], [], True),
         (["roas", "10", "sub", "0"], ["x"], False),
         (["roas", "10", "sub", "0"], ["roas", "11"], False),
     ],
 )
 def test_json_path_in(path1, path2, expected):
-    assert json_path_in(path1, path2) == expected
+    assert json_path_in_path(path1, path2) == expected
 
 
 @pytest.mark.parametrize(

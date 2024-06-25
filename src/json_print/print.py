@@ -1,18 +1,19 @@
 import argparse
 import json
 import logging
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .paths import json_path_to_list, path_in_paths
+from .paths import json_path_in_paths, json_path_to_list
 
 logger = logging.getLogger(__name__)
 
 
-def print_json_with_paths(
+def format_json_with_paths(
     data: Dict[str, Any],
     json_paths: Optional[List[str]] = None,
     indent: int = 2,
-) -> None:
+) -> str:
     """
     Prettyprint JSON with optional specific paths on single lines.
 
@@ -28,21 +29,21 @@ def print_json_with_paths(
     if json_paths is not None:
         paths = [json_path_to_list(path) for path in json_paths]
 
-    logger.debug(f"Printing JSON with paths: {paths}")
+    logger.info(f"Printing JSON with paths: {paths}")
 
-    def format_value(value: str, current_path: List[str], current_indent: int) -> str:
+    def format_value(value: Any, current_path: List[str], current_indent: int) -> str:
         logger.debug(f"format_value: {current_path}, {current_indent}")
-        if path_in_paths(current_path, paths):
+        if json_path_in_paths(current_path, paths):
             logger.info(f"Printing {current_path} on single line")
             return json.dumps(value, separators=(",", ":"))
         elif isinstance(value, dict):
-            return print_dict(value, current_path, current_indent + indent)
+            return format_dict(value, current_path, current_indent + indent)
         elif isinstance(value, list):
-            return print_list(value, current_path, current_indent + indent)
+            return format_list(value, current_path, current_indent + indent)
         else:
             return json.dumps(value)
 
-    def print_dict(d: Dict[str, Any], current_path: List[str], current_indent: int) -> str:
+    def format_dict(d: Dict[str, Any], current_path: List[str], current_indent: int) -> str:
         if not d:
             return "{}"
 
@@ -56,11 +57,11 @@ def print_json_with_paths(
 
         return "\n".join(lines)
 
-    def print_list(lst: List[str], current_path: List[str], current_indent: int) -> str:
+    def format_list(lst: List[str], current_path: List[str], current_indent: int) -> str:
         if not lst:
             return "[]"
 
-        if path_in_paths(current_path, paths):
+        if json_path_in_paths(current_path, paths):
             return json.dumps(lst, separators=(",", ":"))
 
         lines = ["["]
@@ -72,18 +73,18 @@ def print_json_with_paths(
 
         return "\n".join(lines)
 
-    print(print_dict(data, [], indent))
+    return format_value(data, [], 0)
 
 
-def main() -> None:
+def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description="JSON Prettyprint with optional specific paths on single lines")
     parser.add_argument("input_file", help="Input JSON file")
     parser.add_argument("output_file", nargs="*", help="Output files, use - for stdout (default: -)")
-    parser.add_argument("--paths", nargs="*", help="JSON paths to print on single lines (optional)")
+    parser.add_argument("--paths", nargs="*", help="JSON paths to print on single lines (optional)", action="extend")
     parser.add_argument("--format", choices=["json"], default="json", help="Output format (only JSON supported)")
     parser.add_argument("-v", "--verbose", action="count", default=0, help="Increase verbosity")
     parser.add_argument("--indent", type=int, default=2, help="Indentation level")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     output = ["-"] if not args.output_file else args.output_file
 
@@ -104,7 +105,16 @@ def main() -> None:
     with open(args.input_file, "r") as f:
         data = json.load(f)
 
-    print_json_with_paths(data, args.paths, args.indent)
+    result = format_json_with_paths(data, args.paths, args.indent)
+
+    for filename in output:
+        if filename == "-":
+            print(result)
+        else:
+            output_dir = Path(filename).parent
+            output_dir.mkdir(parents=True, exist_ok=True)
+            with open(filename, "w") as f:
+                f.write(result)
 
 
 if __name__ == "__main__":
