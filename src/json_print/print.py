@@ -7,15 +7,23 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, TextIO
 
 from .paths import (
-    json_path_in_paths,
+    find_sub_paths,
     json_path_to_list,
-    matched_sub_paths,
 )
 
 logger = logging.getLogger(__name__)
 
 
 class JSONFormatter:
+    """
+    Prettyprint JSON with optional specific paths on single lines.
+
+    Args:
+        json_paths (Optional[List[str]]): The JSON paths to print on single lines (optional).
+        indent (int): The indentation level.
+
+    """
+
     def __init__(self, fd: TextIO, json_paths: Optional[List[str]] = None, indent: int = 2):
         self.fd = fd
         self.json_paths = json_paths
@@ -32,7 +40,8 @@ class JSONFormatter:
 
     def format_value(self, value: Any, current_paths: List[List[str]], current_indent: int):
         logger.debug(f"format_value: {current_paths}, {value}")
-        if json_path_in_paths([], current_paths):
+        if [] in current_paths:
+            # an empty list in current_paths means that the whole value should be printed (we've got a match)
             logger.info("Printing on single line")
             json.dump(value, self.fd, separators=(",", ":"))
         elif isinstance(value, dict):
@@ -50,11 +59,9 @@ class JSONFormatter:
         self.fd.write("{\n")
 
         for i, (key, value) in enumerate(d.items()):
-            remains_paths = matched_sub_paths([key], current_paths)
-
-            logger.debug(f"format_dict: {key}, {current_paths}, {remains_paths}")
-
             self.fd.write(f'{" " * current_indent}"{key}": ')
+
+            remains_paths = find_sub_paths([key], current_paths)
             self.format_value(value, remains_paths, current_indent)
 
             self.fd.write(",\n" if i < len(d) - 1 else "\n")
@@ -70,93 +77,12 @@ class JSONFormatter:
         for i, value in enumerate(lst):
             self.fd.write(f'{" " * current_indent}')
 
-            logger.debug(f"format_list: {[str(i)]}, {current_paths}")
-
-            remains_paths = matched_sub_paths([str(i)], current_paths)
-
+            remains_paths = find_sub_paths([str(i)], current_paths)
             self.format_value(value, remains_paths, current_indent)
 
             self.fd.write(",\n" if i < len(lst) - 1 else "\n")
 
         self.fd.write(" " * (current_indent - self.indent) + "]")
-
-
-# def print_json_with_paths(
-#     fd: TextIO,
-#     data: Dict[str, Any],
-#     json_paths: Optional[List[str]] = None,
-#     indent: int = 2,
-# ):
-#     """
-#     Prettyprint JSON with optional specific paths on single lines.
-
-#     Args:
-#         data (Dict[str, Any]): The JSON data to prettyprint.
-#         json_paths (Optional[List[str]]): The JSON paths to print on single lines (optional).
-#         indent (int): The indentation level.
-
-#     Returns:
-#         None
-#     """
-#     paths: List[List[str]] = [[]]
-#     if json_paths is not None:
-#         paths = [json_path_to_list(path) for path in json_paths]
-
-#     logger.info(f"Printing JSON with paths: {paths}")
-
-#     def format_value(value: Any, current_paths: List[List[str]], current_indent: int):
-#         logger.debug(f"format_value: {current_paths}, {value}")
-#         if json_path_in_paths([], current_paths):
-#             logger.info("Printing on single line")
-#             json.dump(value, fd, separators=(",", ":"))
-#         elif isinstance(value, dict):
-#             format_dict(value, current_paths, current_indent + indent)
-#         elif isinstance(value, list):
-#             format_list(value, current_paths, current_indent + indent)
-#         else:
-#             fd.write(json.dumps(value, separators=(",", ":")))
-
-#     def format_dict(d: Dict[str, Any], current_paths: List[List[str]], current_indent: int):
-#         if not d:
-#             fd.write("{}")
-#             return
-
-#         fd.write("{\n")
-
-#         for i, (key, value) in enumerate(d.items()):
-#             remains_paths = matched_sub_paths([key], current_paths)
-
-#             logger.debug(f"format_dict: {key}, {current_paths}, {remains_paths}")
-
-#             fd.write(f'{" " * current_indent}"{key}": ')
-#             format_value(value, remains_paths, current_indent)
-
-#             fd.write(",\n" if i < len(d) - 1 else "\n")
-
-#         fd.write(" " * (current_indent - indent) + "}")
-
-#         return
-
-#     def format_list(lst: List[str], current_paths: List[List[str]], current_indent: int):
-#         if not lst:
-#             fd.write("[]")
-#             return
-
-#         fd.write("[\n")
-#         for i, value in enumerate(lst):
-#             fd.write(f'{" " * current_indent}')
-
-#             logger.debug(f"format_list: {[str(i)]}, {current_paths}")
-
-#             remains_paths = matched_sub_paths([str(i)], current_paths)
-
-#             format_value(value, remains_paths, current_indent)
-
-#             fd.write(",\n" if i < len(lst) - 1 else "\n")
-
-#         fd.write(" " * (current_indent - indent) + "]")
-
-#     format_value(data, paths, 0)
 
 
 def format_json_with_paths(data: Dict[str, Any], json_paths: Optional[List[str]] = None, indent: int = 2) -> str:

@@ -1,7 +1,7 @@
 # Pytest parameterized tests
 
 import pytest
-from json_print.paths import json_path_in_path, json_path_to_list, matched_sub_paths
+from json_print.paths import find_sub_paths, json_path_to_list
 
 
 @pytest.mark.parametrize(
@@ -18,23 +18,6 @@ from json_print.paths import json_path_in_path, json_path_to_list, matched_sub_p
 )
 def test_json_path_to_list_valid(input_path, expected_output):
     assert json_path_to_list(input_path) == expected_output
-
-
-@pytest.mark.parametrize(
-    "path1,path2,expected",
-    [
-        (["roas", "10", "sub", "0"], ["roas", "10", "sub", "0"], True),
-        (["roas", "10", "sub", "0"], ["roas", "10"], True),
-        (["roas", "10", "sub", "0"], ["roas", "*"], True),
-        (["roas", "10", "sub", "0"], ["*"], True),
-        ([], [], True),
-        (["roas"], [], True),
-        (["roas", "10", "sub", "0"], ["x"], False),
-        (["roas", "10", "sub", "0"], ["roas", "11"], False),
-    ],
-)
-def test_json_path_in(path1, path2, expected):
-    assert json_path_in_path(path1, path2) == expected
 
 
 @pytest.mark.parametrize(
@@ -60,5 +43,5 @@ def test_json_path_to_list_invalid(input_path, expected_error):
         )
     ],
 )
-def test_matched_sub_paths(path, paths, expected):
-    assert matched_sub_paths(path, paths) == expected
+def test_find_sub_paths(path, paths, expected):
+    assert find_sub_paths(path, paths) == expected
