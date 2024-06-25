@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .paths import json_path_in_paths, json_path_to_list
+from .paths import json_path_in_path, json_path_in_paths, json_path_to_list
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +64,22 @@ def format_json_with_paths(
         if json_path_in_paths(current_path, paths):
             return json.dumps(lst, separators=(",", ":"))
 
+        # when star is used in path, print all items in list on single line
+        is_in_subpath = False
+        for path in paths:
+            if path[-1] == "*" and json_path_in_path(current_path, path):
+                is_in_subpath = True
+                break
+
         lines = ["["]
         for i, item in enumerate(lst):
             new_path = current_path + [str(i)]
-            formatted_item = format_value(item, new_path, current_indent)
+
+            if is_in_subpath:
+                formatted_item = json.dumps(item, separators=(",", ":"))
+            else:
+                formatted_item = format_value(item, new_path, current_indent)
+
             lines.append(f'{" " * current_indent}{formatted_item}{"," if i < len(lst) - 1 else ""}')
         lines.append(" " * (current_indent - indent) + "]")
 
