@@ -8,7 +8,7 @@ hello:
 	@echo "Please check Makefile and select a target to run."
 
 run:
-	jp -v --paths="roas[*]" --paths="metadata.talfiles" small3.json
+	jp --paths="roas[*]" --paths="metadata.talfiles" small3.json
 
 test:
 	pytest

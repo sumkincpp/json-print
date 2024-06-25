@@ -1,19 +1,22 @@
 import argparse
+import io
 import json
 import logging
+import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TextIO
 
 from .paths import json_path_in_path, json_path_in_paths, json_path_to_list
 
 logger = logging.getLogger(__name__)
 
 
-def format_json_with_paths(
+def print_json_with_paths(
+    fd: TextIO,
     data: Dict[str, Any],
     json_paths: Optional[List[str]] = None,
     indent: int = 2,
-) -> str:
+):
     """
     Prettyprint JSON with optional specific paths on single lines.
 
@@ -31,38 +34,43 @@ def format_json_with_paths(
 
     logger.info(f"Printing JSON with paths: {paths}")
 
-    def format_value(value: Any, current_path: List[str], current_indent: int) -> str:
+    def format_value(value: Any, current_path: List[str], current_indent: int):
         logger.debug(f"format_value: {current_path}, {current_indent}")
         if json_path_in_paths(current_path, paths):
             logger.info(f"Printing {current_path} on single line")
-            return json.dumps(value, separators=(",", ":"))
+            json.dump(value, fd, separators=(",", ":"))
         elif isinstance(value, dict):
-            return format_dict(value, current_path, current_indent + indent)
+            format_dict(value, current_path, current_indent + indent)
         elif isinstance(value, list):
-            return format_list(value, current_path, current_indent + indent)
+            format_list(value, current_path, current_indent + indent)
         else:
-            return json.dumps(value)
+            fd.write(json.dumps(value, separators=(",", ":")))
 
-    def format_dict(d: Dict[str, Any], current_path: List[str], current_indent: int) -> str:
+    def format_dict(d: Dict[str, Any], current_path: List[str], current_indent: int):
         if not d:
-            return "{}"
+            fd.write("{}")
+            return
 
-        lines = ["{"]
+        fd.write("{\n")
 
         for i, (key, value) in enumerate(d.items()):
             new_path = current_path + [key]
-            formatted_value = format_value(value, new_path, current_indent)
-            lines.append(f'{" " * current_indent}"{key}": {formatted_value}{"," if i < len(d) - 1 else ""}')
-        lines.append(" " * (current_indent - indent) + "}")
+            fd.write(f'{" " * current_indent}"{key}": ')
+            format_value(value, new_path, current_indent)
+            fd.write(",\n" if i < len(d) - 1 else "\n")
 
-        return "\n".join(lines)
+        fd.write(" " * (current_indent - indent) + "}")
 
-    def format_list(lst: List[str], current_path: List[str], current_indent: int) -> str:
+        return
+
+    def format_list(lst: List[str], current_path: List[str], current_indent: int):
         if not lst:
-            return "[]"
+            fd.write("[]")
+            return
 
         if json_path_in_paths(current_path, paths):
-            return json.dumps(lst, separators=(",", ":"))
+            json.dump(lst, fd, separators=(",", ":"))
+            return
 
         # when star is used in path, print all items in list on single line
         is_in_subpath = False
@@ -71,21 +79,29 @@ def format_json_with_paths(
                 is_in_subpath = True
                 break
 
-        lines = ["["]
+        fd.write("[\n")
         for i, item in enumerate(lst):
+            fd.write(f'{" " * current_indent}')
+
             new_path = current_path + [str(i)]
 
             if is_in_subpath:
-                formatted_item = json.dumps(item, separators=(",", ":"))
+                json.dump(item, fd, separators=(",", ":"))
             else:
-                formatted_item = format_value(item, new_path, current_indent)
+                format_value(item, new_path, current_indent)
 
-            lines.append(f'{" " * current_indent}{formatted_item}{"," if i < len(lst) - 1 else ""}')
-        lines.append(" " * (current_indent - indent) + "]")
+            fd.write(",\n" if i < len(lst) - 1 else "\n")
 
-        return "\n".join(lines)
+        fd.write(" " * (current_indent - indent) + "]")
 
-    return format_value(data, [], 0)
+    format_value(data, [], 0)
+
+
+def format_json_with_paths(data: Dict[str, Any], json_paths: Optional[List[str]] = None, indent: int = 2) -> str:
+    output_fd = io.StringIO()
+
+    print_json_with_paths(output_fd, data, json_paths, indent)
+    return output_fd.getvalue()
 
 
 def main(argv=None) -> None:
@@ -117,16 +133,14 @@ def main(argv=None) -> None:
     with open(args.input_file, "r") as f:
         data = json.load(f)
 
-    result = format_json_with_paths(data, args.paths, args.indent)
-
     for filename in output:
         if filename == "-":
-            print(result)
+            print_json_with_paths(sys.stdout, data, args.paths, args.indent)
         else:
             output_dir = Path(filename).parent
             output_dir.mkdir(parents=True, exist_ok=True)
             with open(filename, "w") as f:
-                f.write(result)
+                print_json_with_paths(f, data, args.paths, args.indent)
 
 
 if __name__ == "__main__":
