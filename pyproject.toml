@@ -1,0 +1,35 @@
+[tool.poetry]
+name = "json-print"
+version = "0.1.0"
+description = ""
+authors = ["Fedor <738925+sumkincpp@users.noreply.github.com>"]
+readme = "README.md"
+
+packages = [
+    { include = "json_print", from = "src" },
+]
+
+[tool.poetry.scripts]
+json-print = "json_print.print:main"
+jp = "json_print.print:main"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+jsonpath-ng = "*"
+mypy = "*"
+
+[tool.poetry.dev-dependencies]
+pytest = "*"
+pytest-cov = "*"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --cov-report=term --cov json_print"
+
+[tool.mypy]
+strict = true
